@@ -1,0 +1,21 @@
+.venv/
+.pptx-build/
+__pycache__/
+.pytest_cache/
+*.pyc
+data/raw/
+data/processed/
+runs/
+.DS_Store
+.downloads/
+.cache/
+
+# Telifli makale PDF dosyası (DOI README içinde)
+*.pdf
+# PyCharm ayarları
+.idea/
+
+# Sunum taslakları ve eski pilot deneme
+output/
+scripts/pilot_novelty.py
+reports/novelty_pilot/

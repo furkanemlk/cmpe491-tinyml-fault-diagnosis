@@ -1,0 +1,671 @@
+{
+  "all_passed": true,
+  "failures": [],
+  "n_checks": 85,
+  "summary": {
+    "random_split": {
+      "10": {
+        "kaynak": {
+          "acc": 70.06,
+          "sd": 4.7,
+          "detection": 49.44,
+          "false_alarm": 9.33
+        },
+        "hedef_veri": {
+          "acc": 86.5,
+          "sd": 8.64,
+          "detection": 77.44,
+          "false_alarm": 4.44
+        },
+        "srk": {
+          "acc": 98.39,
+          "sd": 1.12,
+          "detection": 100.0,
+          "false_alarm": 3.22
+        }
+      },
+      "150": {
+        "kaynak": {
+          "acc": 79.61,
+          "sd": 4.11,
+          "detection": 62.33,
+          "false_alarm": 3.11
+        },
+        "hedef_veri": {
+          "acc": 98.67,
+          "sd": 0.79,
+          "detection": 97.78,
+          "false_alarm": 0.44
+        },
+        "srk": {
+          "acc": 99.44,
+          "sd": 0.64,
+          "detection": 99.89,
+          "false_alarm": 1.0
+        }
+      }
+    },
+    "no_adaptation": {
+      "kaynak": {
+        "acc": 52.56,
+        "sd": 6.34,
+        "detection": 39.78,
+        "false_alarm": 34.67
+      },
+      "hedef_veri": {
+        "acc": 60.0,
+        "sd": 2.84,
+        "detection": 66.33,
+        "false_alarm": 46.33
+      },
+      "srk": {
+        "acc": 85.61,
+        "sd": 4.07,
+        "detection": 100.0,
+        "false_alarm": 28.78
+      }
+    },
+    "temporal_split": {
+      "10": {
+        "kaynak": {
+          "acc": 72.61,
+          "sd": 11.27,
+          "detection": 85.11,
+          "false_alarm": 39.89
+        },
+        "hedef_veri": {
+          "acc": 93.06,
+          "sd": 5.99,
+          "detection": 100.0,
+          "false_alarm": 13.89
+        },
+        "srk": {
+          "acc": 90.17,
+          "sd": 4.1,
+          "detection": 100.0,
+          "false_alarm": 19.67
+        }
+      },
+      "150": {
+        "kaynak": {
+          "acc": 78.11,
+          "sd": 6.53,
+          "detection": 94.89,
+          "false_alarm": 38.67
+        },
+        "hedef_veri": {
+          "acc": 98.83,
+          "sd": 1.18,
+          "detection": 100.0,
+          "false_alarm": 2.33
+        },
+        "srk": {
+          "acc": 97.06,
+          "sd": 1.46,
+          "detection": 100.0,
+          "false_alarm": 5.89
+        }
+      }
+    },
+    "temporal_split_time_labels": {
+      "10": {
+        "kaynak": {
+          "acc": 70.78,
+          "sd": 9.45,
+          "detection": 85.0,
+          "false_alarm": 43.44
+        },
+        "hedef_veri": {
+          "acc": 96.72,
+          "sd": 1.97,
+          "detection": 99.33,
+          "false_alarm": 5.89
+        },
+        "srk": {
+          "acc": 95.11,
+          "sd": 2.96,
+          "detection": 99.33,
+          "false_alarm": 9.11
+        }
+      }
+    },
+    "temporal_false_alarms_by_day_10pc": {
+      "kaynak": [
+        {
+          "days": "0-30",
+          "alarms": 83,
+          "healthy_windows": 223,
+          "rate": 37.2
+        },
+        {
+          "days": "30-35",
+          "alarms": 123,
+          "healthy_windows": 272,
+          "rate": 45.2
+        },
+        {
+          "days": "35-38",
+          "alarms": 72,
+          "healthy_windows": 182,
+          "rate": 39.6
+        },
+        {
+          "days": "38-40",
+          "alarms": 37,
+          "healthy_windows": 113,
+          "rate": 32.7
+        },
+        {
+          "days": "40-45",
+          "alarms": 44,
+          "healthy_windows": 110,
+          "rate": 40.0
+        }
+      ],
+      "hedef_veri": [
+        {
+          "days": "0-30",
+          "alarms": 12,
+          "healthy_windows": 223,
+          "rate": 5.4
+        },
+        {
+          "days": "30-35",
+          "alarms": 25,
+          "healthy_windows": 272,
+          "rate": 9.2
+        },
+        {
+          "days": "35-38",
+          "alarms": 25,
+          "healthy_windows": 182,
+          "rate": 13.7
+        },
+        {
+          "days": "38-40",
+          "alarms": 36,
+          "healthy_windows": 113,
+          "rate": 31.9
+        },
+        {
+          "days": "40-45",
+          "alarms": 27,
+          "healthy_windows": 110,
+          "rate": 24.5
+        }
+      ],
+      "srk": [
+        {
+          "days": "0-30",
+          "alarms": 9,
+          "healthy_windows": 223,
+          "rate": 4.0
+        },
+        {
+          "days": "30-35",
+          "alarms": 28,
+          "healthy_windows": 272,
+          "rate": 10.3
+        },
+        {
+          "days": "35-38",
+          "alarms": 36,
+          "healthy_windows": 182,
+          "rate": 19.8
+        },
+        {
+          "days": "38-40",
+          "alarms": 54,
+          "healthy_windows": 113,
+          "rate": 47.8
+        },
+        {
+          "days": "40-45",
+          "alarms": 50,
+          "healthy_windows": 110,
+          "rate": 45.5
+        }
+      ]
+    },
+    "first_fault_day": 40.74,
+    "calibration_windows_per_seed": [
+      139,
+      141,
+      142,
+      141,
+      141,
+      140,
+      141,
+      140,
+      141,
+      142
+    ]
+  },
+  "checks": [
+    {
+      "check": "C1 IMS pencereleri kronolojik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C1 IMS etiketi = (MAD > 0,06)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C1 sınıf sayıları",
+      "ok": true,
+      "detail": "IMS [5967, 357], CWRU [84, 564]"
+    },
+    {
+      "check": "C2 seed 11: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 11: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 11: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 11: kalibrasyon temiz",
+      "ok": true,
+      "detail": "139 pencere"
+    },
+    {
+      "check": "C4 seed 11 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 11 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 11 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 11 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 22: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 22: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 22: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 22: kalibrasyon temiz",
+      "ok": true,
+      "detail": "141 pencere"
+    },
+    {
+      "check": "C4 seed 22 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 22 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 22 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 22 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 33: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 33: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 33: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 33: kalibrasyon temiz",
+      "ok": true,
+      "detail": "142 pencere"
+    },
+    {
+      "check": "C4 seed 33 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 33 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 33 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 33 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 44: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 44: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 44: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 44: kalibrasyon temiz",
+      "ok": true,
+      "detail": "141 pencere"
+    },
+    {
+      "check": "C4 seed 44 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 44 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 44 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 44 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 55: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 55: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 55: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 55: kalibrasyon temiz",
+      "ok": true,
+      "detail": "141 pencere"
+    },
+    {
+      "check": "C4 seed 55 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 55 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 55 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 55 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 66: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 66: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 66: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 66: kalibrasyon temiz",
+      "ok": true,
+      "detail": "140 pencere"
+    },
+    {
+      "check": "C4 seed 66 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 66 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 66 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 66 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 77: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 77: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 77: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 77: kalibrasyon temiz",
+      "ok": true,
+      "detail": "141 pencere"
+    },
+    {
+      "check": "C4 seed 77 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 77 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 77 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 77 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 88: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 88: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 88: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 88: kalibrasyon temiz",
+      "ok": true,
+      "detail": "140 pencere"
+    },
+    {
+      "check": "C4 seed 88 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 88 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 88 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 88 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 99: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 99: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 99: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 99: kalibrasyon temiz",
+      "ok": true,
+      "detail": "141 pencere"
+    },
+    {
+      "check": "C4 seed 99 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 99 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 99 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 99 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 110: bölme baseline ile aynı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 110: boyut ve denge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C2 seed 110: kesişmezlik",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C3 seed 110: kalibrasyon temiz",
+      "ok": true,
+      "detail": "142 pencere"
+    },
+    {
+      "check": "C4 seed 110 n=10: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C4 seed 110 n=150: örnekler temiz",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 110 mad: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Ek seed 110 time: zaman bölmesi sıralı",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "C5 grafikteki 12 sayı bağımsız hesapla aynı (±0,06)",
+      "ok": true,
+      "detail": "en büyük fark 0.040"
+    },
+    {
+      "check": "C6 summary.json ana sayıları aynı (±0,06)",
+      "ok": true,
+      "detail": "en büyük fark 0.004"
+    }
+  ]
+}

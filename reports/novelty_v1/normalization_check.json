@@ -1,0 +1,54 @@
+{
+  "10": {
+    "1 Kaynak ölçekleyici (baseline uygulamamız)": {
+      "acc": 70.1,
+      "sd": 4.7,
+      "detection": 49.4,
+      "false_alarm": 9.3
+    },
+    "2 Hedef eğitim pencereleri (sağlam+arızalı)": {
+      "acc": 86.5,
+      "sd": 8.6,
+      "detection": 77.4,
+      "false_alarm": 4.4
+    },
+    "3 Hedefin 600 penceresi, test dahil (sızıntılı)": {
+      "acc": 87.2,
+      "sd": 8.2,
+      "detection": 78.4,
+      "false_alarm": 4.0
+    },
+    "4 SRK: ilk 24 saat, sadece sağlam": {
+      "acc": 98.4,
+      "sd": 1.1,
+      "detection": 100.0,
+      "false_alarm": 3.2
+    }
+  },
+  "150": {
+    "1 Kaynak ölçekleyici (baseline uygulamamız)": {
+      "acc": 79.6,
+      "sd": 4.1,
+      "detection": 62.3,
+      "false_alarm": 3.1
+    },
+    "2 Hedef eğitim pencereleri (sağlam+arızalı)": {
+      "acc": 98.7,
+      "sd": 0.8,
+      "detection": 97.8,
+      "false_alarm": 0.4
+    },
+    "3 Hedefin 600 penceresi, test dahil (sızıntılı)": {
+      "acc": 98.8,
+      "sd": 0.8,
+      "detection": 98.2,
+      "false_alarm": 0.6
+    },
+    "4 SRK: ilk 24 saat, sadece sağlam": {
+      "acc": 99.4,
+      "sd": 0.6,
+      "detection": 99.9,
+      "false_alarm": 1.0
+    }
+  }
+}
