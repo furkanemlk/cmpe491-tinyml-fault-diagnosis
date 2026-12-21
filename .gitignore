@@ -1,21 +1,16 @@
 .venv/
-.pptx-build/
+.venv-tensorflow/
 __pycache__/
 .pytest_cache/
 *.pyc
+.DS_Store
+.idea/
 data/raw/
 data/processed/
 runs/
-.DS_Store
+output/
 .downloads/
 .cache/
-
-# Telifli makale PDF dosyası (DOI README içinde)
+# copyrighted paper PDFs are not redistributed
 *.pdf
-# PyCharm ayarları
-.idea/
-
-# Sunum taslakları ve eski pilot deneme
-output/
-scripts/pilot_novelty.py
-reports/novelty_pilot/
+!figures/*.pdf

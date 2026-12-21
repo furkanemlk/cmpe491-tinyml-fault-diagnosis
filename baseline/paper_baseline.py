@@ -3,22 +3,25 @@
 "TinyML-enabled edge implementation of transfer learning framework for
 domain generalization in machine fault diagnosis"
 
-Tek dosyalık, sunuma uygun baseline. Makaledeki yöntemi yeniden uygular:
-  1) 10 zaman-alanı özelliği (Tablo 1)
+The paper's CNN and transfer strategies; the newer CLI is reproduce.py:
+  1) 10 time-domain features (Table 1)
   2) 2.498 parametreli 1D-CNN (Tablo 4)
-  3) Kaynak (CWRU) eğitimi, hedefe (IMS) transfer öğrenmesi
-  4) Makaledeki 5 durum: uyarlama yok, Dense W+B, Conv W+B, Dense bias, Conv bias
+  3) Source (CWRU) training, transfer learning to the target (IMS)
+  4) The paper's 5 cases: no adaptation, Dense W+B, Conv W+B, Dense bias, Conv bias
 
-Novelty adayı (seçici/rastgele filtre güncelleme) bu dosyada YOKTUR; o
-src/bearing_tl/model.py içindedir. Bu dosya, ana kod hattıyla (scripts/
-run_experiment.py) aynı bölmeleri ve aynı rastgelelik sırasını kullanır, bu
-yüzden aynı sayıları üretir.
+New defaults: H=1797 rpm, 100/300 epochs, 150 target samples/class,
+10 seeds; StandardScaler (Section 3.1); its fit scope is an explicit implementation assumption.
+CLI: Keras cached-logits BCE and epsilon-hat Adam compatibility.
+The paper's 1600 source windows per class cannot be produced from the available data,
+so the output is not presented as an exact repeat of Table 5.
 
-Çalıştırma (proje klasöründe):
+The model/train/balanced_split API used by novelty v1 is kept.
+The old run() only repeats the historical v1 experiment; the new CLI does not use it.
+
+Run (from the project folder):
     .venv/bin/python baseline/paper_baseline.py
-    .venv/bin/python baseline/paper_baseline.py --paper-bias-epochs   # bias-only 300 epoch
+    .venv/bin/python baseline/paper_baseline.py --require-paper-counts
 """
-import argparse
 import random
 from pathlib import Path
 
@@ -34,26 +37,26 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 # ---------------------------------------------------------------------------
-# 1) ÖZELLİKLER — Tablo 1. Ham pencere -> 10 sayı.
-#    (Hazır NPZ bu fonksiyonla scripts/prepare_data.py içinde üretildi.)
+# 1) FEATURES - Table 1. Raw window -> 10 numbers.
+#    (The prepared NPZ files were produced with this function in scripts/prepare_data.py.)
 # ---------------------------------------------------------------------------
 FEATURE_NAMES = ["mean", "median", "mad", "variance", "std", "kurtosis",
                  "skew", "crest_factor", "impulse_factor", "shape_factor"]
 
 
 def extract_features(windows):
-    """windows: (pencere sayısı, örnek sayısı). Dönüş: (pencere sayısı, 10)."""
+    """windows: (number of windows, samples per window). Returns: (number of windows, 10)."""
     x = np.asarray(windows, dtype=np.float64)
     mean, median = x.mean(1), np.median(x, axis=1)
     centered = x - mean[:, None]
     mad = np.abs(centered).mean(1)                    # ortalama mutlak sapma
-    var = np.square(centered).mean(1)                 # popülasyon varyansı
+    var = np.square(centered).mean(1)                 # population variance
     std = np.sqrt(var)
     rms = np.sqrt(np.square(x).mean(1))
     abs_mean = np.abs(x).mean(1)
     peak = np.abs(x).max(1)
     kurtosis = np.power(centered / std[:, None], 4).mean(1)   # Pearson (normal = 3)
-    skew = 3 * (mean - median) / std                           # Pearson 2. katsayısı
+    skew = 3 * (mean - median) / std                           # Pearson's second skewness coefficient
     return np.column_stack((mean, median, mad, var, std, kurtosis, skew,
                             peak / rms, peak / abs_mean, rms / abs_mean))
 
@@ -71,22 +74,22 @@ class PaperCNN(nn.Module):
         self.fc1 = nn.Linear(48, 16)                    # 784
         self.fc2 = nn.Linear(16, 2)                     # 34
         for layer in (self.conv1, self.conv2, self.fc1, self.fc2):
-            nn.init.xavier_uniform_(layer.weight)       # Keras varsayılanı
+            nn.init.xavier_uniform_(layer.weight)       # Keras default
             nn.init.zeros_(layer.bias)
 
     def forward(self, x):                               # x: (batch, 10)
         x = F.relu(self.conv1(x.unsqueeze(1)))          # (batch, 32, 8)
         x = F.relu(self.conv2(x))                       # (batch, 16, 6)
         x = self.dropout(F.max_pool1d(x, 2))            # (batch, 16, 3)
-        x = x.transpose(1, 2).flatten(1)                # Keras channels-last sırası
+        x = x.transpose(1, 2).flatten(1)                # Keras channels-last order
         return self.fc2(F.relu(self.fc1(x)))            # logit (softmax tahminde)
 
 
 # ---------------------------------------------------------------------------
-# 3) TRANSFER STRATEJİLERİ — makaledeki durumlar. Diğer her şey dondurulur.
+# 3) TRANSFER STRATEGIES - the cases in the paper. Everything else stays frozen.
 # ---------------------------------------------------------------------------
 STRATEGIES = {
-    "Uyarlama yok": [],
+    "No adaptation": [],
     "Dense W+B":    ["fc1.weight", "fc1.bias", "fc2.weight", "fc2.bias"],
     "Conv W+B":     ["conv1.weight", "conv1.bias", "conv2.weight", "conv2.bias"],
     "Dense bias":   ["fc1.bias", "fc2.bias"],
@@ -101,7 +104,7 @@ def freeze_except(model, trainable):
 
 
 # ---------------------------------------------------------------------------
-# Eğitim / değerlendirme. Adam lr=1e-3, batch 128 (Tablo 3).
+# Training / evaluation. Adam lr=1e-3, batch 128 (Table 3).
 # ---------------------------------------------------------------------------
 def seed_all(seed):
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed)
@@ -110,12 +113,12 @@ def seed_all(seed):
 
 def train(model, x, y, epochs=100, batch_size=128):
     params = [p for p in model.parameters() if p.requires_grad]
-    opt = torch.optim.Adam(params, lr=1e-3, eps=1e-7)   # Keras epsilon
+    opt = torch.optim.Adam(params, lr=1e-3, eps=1e-7)   # Legacy Torch formula, not Keras epsilon-hat.
     for _ in range(epochs):
         model.train()
         for idx in torch.randperm(len(x)).split(batch_size):
             opt.zero_grad(set_to_none=True)
-            F.cross_entropy(model(x[idx]), y[idx]).backward()   # = one-hot BCE (2 sınıf)
+            F.cross_entropy(model(x[idx]), y[idx]).backward()   # Historical CE; not Keras cached-logits BCE.
             opt.step()
 
 
@@ -133,7 +136,7 @@ def to_tensor(x, y):
 
 
 def balanced_split(y, seed, cap=None):
-    """Sınıfları dengele, sonra rastgele %50 eğitim / %20 doğrulama / %30 test."""
+    """Balance the classes, then split randomly into 50% train / 20% validation / 30% test."""
     rng = np.random.default_rng(seed)
     n = int(np.bincount(y).min()) if cap is None else min(int(np.bincount(y).min()), cap)
     sel = np.concatenate([rng.choice(np.flatnonzero(y == c), n, replace=False) for c in (0, 1)])
@@ -146,19 +149,20 @@ def balanced_split(y, seed, cap=None):
 # DENEY: CWRU (kaynak, H/OR) -> IMS test 3 kanal 3 (hedef, H/OR)
 # ---------------------------------------------------------------------------
 def run(data, seed, per_class, bias_epochs):
+    """Legacy v1 experiment, retained for compatibility; not the corrected CLI."""
     sx, sy, tx, ty = data["source_x"], data["source_y"], data["target_x"], data["target_y"]
 
-    # Kaynak modeli: yalnızca CWRU ile eğit. Ölçekleyici kaynak eğitim verisinde fit edilir.
+    # Source model: trained on CWRU only. The scaler is fitted on the source training data.
     seed_all(seed)
     st, _, se = balanced_split(sy, seed)
-    tt, _, te = balanced_split(ty, seed + 1000, cap=300)       # IMS: en fazla 300/sınıf
+    tt, _, te = balanced_split(ty, seed + 1000, cap=300)       # IMS: at most 300 per class
     scaler = StandardScaler().fit(sx[st])
     source = PaperCNN()
     train(source, *to_tensor(scaler.transform(sx[st]), sy[st]))
     src_acc = evaluate(source, *to_tensor(scaler.transform(sx[se]), sy[se]))["acc"]
     source_state = {k: v.clone() for k, v in source.state_dict().items()}
 
-    # Hedef eğitim örnekleri: sınıf başına `per_class` pencere (0 = hepsi).
+    # Target training samples: `per_class` windows per class (0 = all).
     tr_x, tr_y = scaler.transform(tx[tt]), ty[tt]
     test = to_tensor(scaler.transform(tx[te]), ty[te])
     rows = {}
@@ -179,36 +183,8 @@ def run(data, seed, per_class, bias_epochs):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default=str(ROOT / "data/processed/cwru_ims.npz"))
-    ap.add_argument("--seeds", default="11,22,33")
-    ap.add_argument("--per-class", default="10,150", help="hedef eğitim penceresi/sınıf; 0 = tümü")
-    ap.add_argument("--paper-bias-epochs", action="store_true", help="bias-only: 300 epoch (makale)")
-    a = ap.parse_args()
-    data = dict(np.load(a.data))
-    seeds = [int(s) for s in a.seeds.split(",")]
-    bias_epochs = 300 if a.paper_bias_epochs else 100
-
-    m = PaperCNN()
-    print(f"Model parametre sayısı: {sum(p.numel() for p in m.parameters())} (makale: 2.498)")
-    print(f"Kaynak CWRU: {np.bincount(data['source_y']).tolist()} pencere (sağlam/arıza); "
-          f"hedef IMS: {np.bincount(data['target_y']).tolist()}")
-    print(f"Seed: {seeds}; bias-only epoch: {bias_epochs}; diğerleri 100\n")
-
-    for per_class in [int(p) for p in a.per_class.split(",")]:
-        results = [run(data, s, per_class, bias_epochs) for s in seeds]
-        src = np.mean([r[0] for r in results]) * 100
-        print(f"=== Hedef eğitim: sınıf başına {per_class or 'tüm'} pencere "
-              f"(kaynak CWRU test doğruluğu %{src:.2f}) ===")
-        print(f"{'Strateji':14s} {'Param':>6s} {'Doğruluk %':>16s} {'Arıza F1 %':>11s} {'Recall %':>9s}")
-        for name in STRATEGIES:
-            acc = np.array([r[1][name]["acc"] for r in results]) * 100
-            f1 = np.mean([r[1][name]["f1"] for r in results]) * 100
-            rec = np.mean([r[1][name]["recall"] for r in results]) * 100
-            print(f"{name:14s} {results[0][1][name]['params']:6d} "
-                  f"{acc.mean():8.2f} ± {acc.std(ddof=1):5.2f} {f1:11.2f} {rec:9.2f}")
-        print()
-    print("Not: IMS etiketleri MAD > 0,06 kuralından gelir ve MAD aynı zamanda girdidir.")
+    from reproduce import main as reproduce_main
+    reproduce_main()
 
 
 if __name__ == "__main__":

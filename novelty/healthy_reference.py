@@ -1,32 +1,32 @@
-"""CMPE491 — Novelty: Sağlam Referans Kalibrasyonu (SRK).
+"""CMPE491 - Early prototype: healthy-reference calibration (SRK).
 
-Fikir: Yeni makine kurulduğunda elimizde arızalı örnek yoktur, ama ilk
-saatlerdeki çalışmanın sağlam olduğunu varsayabiliriz. Baseline, hedef veriyi
-KAYNAK (CWRU) eğitim verisinden öğrenilen ölçekleyiciyle normalize eder.
-SRK bunun yerine her özelliği YENİ MAKİNENİN kendi sağlam referansına göre ölçekler:
+Idea: when a new machine is installed there are no fault samples yet, but the first
+hours of operation can be assumed healthy. The baseline normalizes the target data
+with the scaler learned on the SOURCE (CWRU) training data.
+SRK instead scales every feature relative to the NEW MACHINE's own healthy reference:
 
-    z = (x − μ_hedef,sağlam) / σ_hedef,sağlam      (μ, σ: kurulumdan sonraki ilk 24 saat)
+    z = (x - mu_target,healthy) / sigma_target,healthy      (mu, sigma: first 24 hours after installation)
 
-Böylece "bu makine için normal" seviye her makinede aynı yere oturur; sensör
-kazancı, montaj ve yük farkları arıza sanılmaz. Ardından makalenin
-transfer öğrenmesi (Conv W+B vb.) aynen uygulanır.
+This puts the 'normal for this machine' level at the same place on every machine, so sensor
+gain, mounting and load differences are not mistaken for faults. The paper's
+transfer learning (Conv W+B etc.) is then applied unchanged.
 
-Hedeften arıza örneği gerekmez; referans kalibrasyondan sonra sabit tutulur
-(sürekli güncellenirse yavaş gelişen bozulma referansa karışabilir).
-Kalibrasyon verisi doğrulama/test pencerelerinden ayrıdır.
+No fault samples from the target are needed; the reference is frozen after calibration
+(if it were updated continuously, slowly developing damage could leak into the reference).
+The calibration data are separate from the validation/test windows.
 
-Alternatif varyant (SRK-eşleme): hedefin sağlam dağılımını kaynağın sağlam
-dağılımına eşleyip kaynak ölçekleyiciyi korur. Doğrulama setinde daha kötü
-çıktığı için ana yöntem seçilmedi; karşılaştırma için raporlanır.
+Alternative variant (SRK-mapping): maps the target's healthy distribution onto the source's healthy
+distribution and keeps the source scaler. It was worse on the validation set, so it was not
+chosen as the main method; it is reported for comparison.
 
-Cihazda maliyet: SRK, ölçekleyicinin 20 sabitini değiştirir; çıkarım maliyeti
-baseline ile aynıdır. Kalibrasyon istatistikleri akış halinde (Welford)
-hesaplanabilir. Bu, toplam sistem belleği iddiası değildir.
+On-device cost: SRK replaces the scaler's 20 constants; inference cost is the same as the
+baseline. The calibration statistics can be computed in streaming form (Welford).
+This is not a claim about total system memory.
 
-Bu dosya baseline/paper_baseline.py'deki kodu AYNEN kullanır; aynı bölmeler,
-aynı seed'ler, aynı kaynak model. Tek fark, hedef girdisine uygulanan SRK.
+This file reuses the code in baseline/paper_baseline.py UNCHANGED: same splits,
+same seeds, same source model. The only difference is SRK applied to the target input.
 
-Çalıştırma (proje klasöründe):
+Run (from the project folder):
     .venv/bin/python novelty/healthy_reference.py
 """
 import argparse
@@ -44,24 +44,24 @@ from sklearn.preprocessing import StandardScaler
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "baseline"))
-import paper_baseline as pb  # noqa: E402  (makalenin yöntemi, değiştirilmeden)
+import paper_baseline as pb  # noqa: E402  (the paper's method, unchanged)
 
 EPS = 1e-8
 FINETUNE = ["Dense W+B", "Conv W+B", "Dense bias", "Conv bias"]
 
 
 # ---------------------------------------------------------------------------
-# NOVELTY: sağlam referans kalibrasyonu
+# NOVELTY: healthy-reference calibration
 # ---------------------------------------------------------------------------
 class HealthyReferenceCalibration:
-    """Hedefin sağlam istatistiklerini kaynağın sağlam istatistiklerine eşler."""
+    """Maps the target's healthy statistics onto the source's healthy statistics."""
 
     def __init__(self, source_healthy_features):
         self.mu_s = source_healthy_features.mean(0)
         self.sd_s = source_healthy_features.std(0)
 
     def fit(self, target_healthy_features):
-        # Cihazda Welford ile akış halinde hesaplanabilir; pencere saklamaya gerek yok.
+        # On the device this can be computed in streaming form with Welford; no windows need to be stored.
         self.mu_t = target_healthy_features.mean(0)
         self.sd_t = target_healthy_features.std(0)
         return self
@@ -71,7 +71,7 @@ class HealthyReferenceCalibration:
 
 
 # ---------------------------------------------------------------------------
-# Yardımcılar
+# Helpers
 # ---------------------------------------------------------------------------
 def scores(model, x, y):
     model.eval()
@@ -80,13 +80,13 @@ def scores(model, x, y):
     tn, fp, fn, tp = confusion_matrix(y, pred, labels=[0, 1]).ravel()
     return {"acc": (tp + tn) / len(y),
             "f1": 2 * tp / max(1, 2 * tp + fp + fn),
-            "detection": tp / max(1, tp + fn),        # arıza yakalama oranı (recall)
-            "false_alarm": fp / max(1, fp + tn)}      # sağlamı arızalı sanma oranı
+            "detection": tp / max(1, tp + fn),        # fault detection rate (recall)
+            "false_alarm": fp / max(1, fp + tn)}      # rate of healthy windows flagged as faulty
 
 
 def target_labels(data, mode):
-    """mad: makaledeki MAD > 0,06 etiketi (MAD aynı zamanda girdi).
-    time: girdiden bağımsız zaman etiketi — ilk %80 sağlam, son %5 arızalı, arası atılır."""
+    """mad: the paper's MAD > 0.06 label (MAD is also an input).
+    time: time-based label independent of the inputs - first 80% healthy, last 5% faulty, the rest dropped."""
     n = len(data["target_y"])
     if mode == "mad":
         return np.arange(n), data["target_y"]
@@ -101,13 +101,13 @@ def ims_times(data):
 
 
 def run_seed(data, seed, label_mode, calib_hours_list, per_class_list):
-    """Bir seed için baseline ve SRK sonuçları. Baseline adımları paper_baseline.run ile aynıdır."""
+    """Baseline and SRK results for one seed. The baseline steps are the same as paper_baseline.run."""
     sx, sy = data["source_x"], data["source_y"]
     pool, py = target_labels(data, label_mode)
     tx = data["target_x"][pool]
     times = ims_times(data)
 
-    # --- Kaynak model: paper_baseline.run ile birebir aynı sıra ---
+    # --- Source model: exactly the same order as paper_baseline.run ---
     pb.seed_all(seed)
     st, _, se = pb.balanced_split(sy, seed)
     tt, tv, te = pb.balanced_split(py, seed + 1000, cap=300)
@@ -116,13 +116,13 @@ def run_seed(data, seed, label_mode, calib_hours_list, per_class_list):
     pb.train(source, *pb.to_tensor(scaler.transform(sx[st]), sy[st]))
     source_state = {k: v.clone() for k, v in source.state_dict().items()}
 
-    # --- Kalibrasyon penceresi: kurulumdan sonraki ilk N saat, doğrulama/testten ayrı ---
+    # --- Calibration window: first N hours after installation, separate from validation/test ---
     held_out = set(pool[np.concatenate([tv, te])].tolist())
     start = times[0]
 
     def calibration_windows(hours):
         idx = [i for i, t in enumerate(times) if t < start + timedelta(hours=hours) and i not in held_out]
-        assert data["target_y"][idx].sum() == 0, "kalibrasyon döneminde arızalı pencere olmamalı"
+        assert data["target_y"][idx].sum() == 0, "no faulty window may fall in the calibration period"
         return data["target_x"][idx]
 
     src_healthy = sx[st][sy[st] == 0]
@@ -141,24 +141,24 @@ def run_seed(data, seed, label_mode, calib_hours_list, per_class_list):
 
     for hours in calib_hours_list:
         cal = calibration_windows(hours)
-        # ANA YÖNTEM (SRK): ölçekleyiciyi yeni makinenin ilk N saatlik sağlam verisiyle kur.
+        # MAIN METHOD (SRK): fit the scaler on the new machine's first N hours of healthy data.
         srk_std = StandardScaler().fit(cal)
-        # Alternatif varyant: hedefin sağlam dağılımını kaynağın sağlam dağılımına eşle.
+        # Alternative variant: map the target's healthy distribution onto the source's healthy distribution.
         mapping = HealthyReferenceCalibration(src_healthy).fit(cal)
         inputs = {"Baseline": lambda x: scaler.transform(x),
-                  "SRK": lambda x: srk_std.transform(x),                       # ANA YÖNTEM
-                  "SRK-eşleme": lambda x: scaler.transform(mapping.transform(x))}  # alternatif varyant
+                  "SRK": lambda x: srk_std.transform(x),                       # MAIN METHOD
+                  "SRK-mapping": lambda x: scaler.transform(mapping.transform(x))}  # alternative variant
 
-        # Ayar A: hedeften HİÇ arıza örneği yok, ince ayar yok.
+        # Setting A: NO fault samples from the target, no fine-tuning.
         for name, f in inputs.items():
             if name == "Baseline" and hours != calib_hours_list[0]:
                 continue
             m = model_from_source(); pb.freeze_except(m, [])
-            add("A_arizasiz", "Uyarlama yok" if name == "Baseline" else name, 0, hours, m, f)
+            add("A_no_fault", "No adaptation" if name == "Baseline" else name, 0, hours, m, f)
 
-        # Ayar B: makalenin protokolü — sınıf başına birkaç etiketli hedef penceresi + ince ayar.
+        # Setting B: the paper's protocol - a few labeled target windows per class + fine-tuning.
         for per_class in per_class_list:
-            for name in ("Baseline", "SRK", "SRK-eşleme"):
+            for name in ("Baseline", "SRK", "SRK-mapping"):
                 if name == "Baseline" and hours != calib_hours_list[0]:
                     continue
                 f = inputs[name]
@@ -173,7 +173,7 @@ def run_seed(data, seed, label_mode, calib_hours_list, per_class_list):
                     torch.manual_seed(seed + 200)
                     pb.train(m, *pb.to_tensor(tr_x[pick], tr_y[pick]), epochs=100)
                     label = strategy if name == "Baseline" else f"{name} + {strategy}"
-                    add("B_az_etiketli", label, per_class, hours, m, f)
+                    add("B_few_labels", label, per_class, hours, m, f)
     return rows
 
 
@@ -217,25 +217,25 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=str(ROOT / "data/processed/cwru_ims.npz"))
     ap.add_argument("--out", default=str(ROOT / "reports/novelty_v1"))
-    ap.add_argument("--main-hours", type=float, default=24.0, help="kalibrasyon süresi (saat)")
+    ap.add_argument("--main-hours", type=float, default=24.0, help="calibration period (hours)")
     a = ap.parse_args()
     data = dict(np.load(a.data))
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     MAIN_HOURS_FIRST = a.main_hours
     rows = []
 
-    # 1) Ana karşılaştırma: baseline ile aynı 3 seed, 24 saat kalibrasyon.
+    # 1) Main comparison: the same 3 seeds as the baseline, 24-hour calibration.
     for s in (11, 22, 33):
         rows += run_seed(data, s, "mad", [a.main_hours], [10, 150])
-    # 2) Kalibrasyon süresi: 5 saat ... 4 gün (aynı 3 seed).
+    # 2) Calibration period: 5 hours ... 4 days (same 3 seeds).
     for s in (11, 22, 33):
         rows += [r for r in run_seed(data, s, "mad", [a.main_hours, 5, 12, 48, 96], [10])
                  if r["calib_hours"] != a.main_hours]
-    # 3) Sağlamlık: 10 seed (eşleştirilmiş karşılaştırma).
+    # 3) Robustness: 10 seeds (paired comparison).
     extra = [44, 55, 66, 77, 88, 99, 110]
     for s in extra:
         rows += run_seed(data, s, "mad", [a.main_hours], [10, 150])
-    # 4) Girdiden bağımsız zaman etiketleri, 10 seed.
+    # 4) Input-independent time labels, 10 seeds.
     for s in (11, 22, 33, *extra):
         rows += run_seed(data, s, "time", [a.main_hours], [10, 150])
 
@@ -249,17 +249,17 @@ def main():
         "ten_seeds_mad": summarise([r for r in ten if r["labels"] == "mad" and r["calib_hours"] == a.main_hours]),
         "ten_seeds_time_labels": summarise([r for r in ten if r["labels"] == "time"]),
         "paired_ten_seeds": [
-            paired(rows, "Uyarlama yok", "SRK", "A_arizasiz", 0, a.main_hours),
-            paired(rows, "Conv W+B", "SRK + Conv W+B", "B_az_etiketli", 10, a.main_hours),
-            paired(rows, "Conv W+B", "SRK + Conv W+B", "B_az_etiketli", 150, a.main_hours),
-            paired(rows, "Conv W+B", "SRK-eşleme + Conv W+B", "B_az_etiketli", 10, a.main_hours),
-            {**paired(rows, "Uyarlama yok", "SRK", "A_arizasiz", 0, a.main_hours, "time"), "labels": "time"},
-            {**paired(rows, "Conv W+B", "SRK + Conv W+B", "B_az_etiketli", 10, a.main_hours, "time"), "labels": "time"},
-            {**paired(rows, "Conv W+B", "SRK + Conv W+B", "B_az_etiketli", 150, a.main_hours, "time"), "labels": "time"},
+            paired(rows, "No adaptation", "SRK", "A_no_fault", 0, a.main_hours),
+            paired(rows, "Conv W+B", "SRK + Conv W+B", "B_few_labels", 10, a.main_hours),
+            paired(rows, "Conv W+B", "SRK + Conv W+B", "B_few_labels", 150, a.main_hours),
+            paired(rows, "Conv W+B", "SRK-mapping + Conv W+B", "B_few_labels", 10, a.main_hours),
+            {**paired(rows, "No adaptation", "SRK", "A_no_fault", 0, a.main_hours, "time"), "labels": "time"},
+            {**paired(rows, "Conv W+B", "SRK + Conv W+B", "B_few_labels", 10, a.main_hours, "time"), "labels": "time"},
+            {**paired(rows, "Conv W+B", "SRK + Conv W+B", "B_few_labels", 150, a.main_hours, "time"), "labels": "time"},
         ],
         "config": {"calibration_hours": a.main_hours, "epochs": 100, "eps": EPS,
-                   "time_labels": "ilk %80 sağlam, son %5 arızalı, arası dışarıda",
-                   "calibration": "IMS kaydının ilk N saati; doğrulama/test pencereleri hariç; referans sabit"},
+                   "time_labels": "first 80% healthy, last 5% faulty, the rest excluded",
+                   "calibration": "first N hours of the IMS recording; validation/test windows excluded; reference frozen"},
     }
     (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
     print(json.dumps(summary["paired_ten_seeds"], indent=1, ensure_ascii=False))

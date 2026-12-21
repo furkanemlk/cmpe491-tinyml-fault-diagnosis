@@ -1,105 +1,101 @@
-# CMPE491 Endüstriyel arıza tespiti
+# Healthy-Reference Calibration for Bias-Only CNN Transfer in Bearing Fault Diagnosis
 
-Asutkar ve arkadaşlarının **TinyML-enabled edge implementation of transfer learning framework for domain generalization in machine fault diagnosis** (ESWA 213, 2023, 119016, DOI 10.1016/j.eswa.2022.119016) makalesinin ilk kod uygulaması ve güncelleme-seçimi deneyi.
+CMPE 491 project, Department of Computer Engineering, Boğaziçi University.
+Student: Furkan Emlik. Advisor: Muhammed Göleç.
 
-Bu çalışma yazarların kodu değildir. Henüz birebir tablo replikasyonu veya doğrulanmış yeni bir yöntem değildir. Gerçek sonuçlar yalnızca `runs` ve bu koşulardan üretilen `reports` dosyalarında bulunur.
+## Summary
 
-## Tamamlanan ilk sonuçlar
+Asutkar et al. (2023) [1] adapt a 2498-parameter 1D CNN from the CWRU bearing
+dataset to the IMS dataset on a Raspberry Pi. Updating only the 48 convolutional
+biases needs about one third of the training memory of a full convolutional
+(Conv W+B) update, but accuracy drops from about 99% to about 80%.
 
-**[Önce bu Türkçe sonuç raporunu oku](reports/ILK_SONUCLAR.md).** Kod, gerçek CWRU ve IMS verileriyle çalıştırıldı. Üç seed, yedi yöntem ve iki hedef eğitim bütçesi için hem eşit 100 epoch hem de bias-only 300 epoch düzeni tamamlandı. Kurulumda bekleyen indirme veya onay yok.
+This project asks whether that loss is a capacity limit of the 48 biases. The
+published text does not state which rows the target `StandardScaler` is fitted
+on; fitting it on the labeled target rows mixes healthy and faulty windows into
+the centering and scale. Fitting the scaler on **healthy target rows only**, and
+then updating the 48 biases with the labeled rows, removes most of the loss
+without adding any trainable parameter.
 
-150 hedef eğitim penceresi/sınıf koşulunda ortalama doğruluk: uyarlamasız model %59,26; Conv W+B %81,30; rastgele dört filtre %69,07; seçici aday %70,56. Seçici aday 432 parametre güncelliyor; Conv W+B 1.680. **Daha az parametre güncellemek bu deneyde daha iyi doğruluk veya kanıtlanmış toplam RAM tasarrufu sağlamadı.**
+| Setting (mean ± SD over 10 seeds) | Conv bias, target scaler | Conv bias, healthy scaler | Conv W+B |
+|---|---|---|---|
+| Local baseline, published protocol (LR 0.001) | 82.00 ± 7.10 | 98.83 ± 0.55 (random H) / 99.50 ± 0.67 (earliest H) | 98.89 ± 0.79 |
+| Task A, 10 labels/class (LR 0.1) | 80.44 ± 6.86 | 99.94 ± 0.18 (H) / 99.22 ± 0.79 (L_h, no extra data) | 94.28 ± 4.66 |
 
-- [Eşit 100 epoch sonuçları](reports/ims_equal100_v1/SONUCLAR.md)
-- [Makaledeki epoch düzeni sonuçları](reports/ims_paper_schedule_v1/SONUCLAR.md)
-- [Kısa CWRU yük aktarımı kontrolü](reports/cwru_load_v1/SONUCLAR.md)
+* `H`: 141 extra healthy target windows, used only for scaler statistics.
+* `L_h`: the healthy rows already in the labeled set (control without extra data).
+* Extra trainable parameters (Dense biases, channel gains) do not replace this
+  calibration; only sets with a multiplicative input term recover the loss.
+* On a Raspberry Pi 4 the training loop changed the memory increment more than
+  the number of updated parameters (eager loop: 10.00 MiB Conv W+B vs. 9.63 MiB
+  bias-only; Keras `model.fit`: 25.38 MiB). A NumPy implementation needs about
+  1 MiB or less.
 
-IMS etiketleri MAD eşiğinden türetilmiştir; MAD aynı zamanda bir girdidir. Sonuçlar bağımsız fiziksel arıza doğrulaması veya cihaz ölçümü olarak sunulmamalıdır.
+**Limitations.** Both benchmarks are easy (a one-feature decision stump reaches
+99.89% on IMS because the IMS label is a threshold on an input feature), the test
+recordings were seen during development, and no independent machine data were
+evaluated. See the final report for details.
 
-## Kurulum ve ilk çalıştırma
+## Repository layout
 
-Python 3.12 ortamında:
+| Path | Contents |
+|---|---|
+| `src/bearing_tl/` | Feature extraction (10 time-domain statistics), the PyTorch CNN and shared experiment code |
+| `baseline/` | Reimplementation and audits of the published baseline (sampling, framework, Keras semantics) |
+| `novelty/` | Calibration studies, controls, the NumPy training engine and memory profilers; protocol files (`*.md`) fix the design of each study |
+| `scripts/` | Data download, IMS extraction, feature preparation and figure plotting |
+| `tests/` | Pytest suite (56 tests) |
+| `results/` | Result summaries (JSON) behind the tables and figures of the final report |
+| `figures/` | Figures used in the final report and poster |
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install --timeout 180 -r requirements.txt
-.venv/bin/python scripts/download_cwru.py --quick
-.venv/bin/python scripts/prepare_data.py --target cwru-load --out data/processed/cwru_load_20k.npz
-.venv/bin/python -m pytest -q
-.venv/bin/python scripts/run_experiment.py --data data/processed/cwru_load_20k.npz --out runs/cwru_load_v1
-.venv/bin/python scripts/summarize_results.py runs/cwru_load_v1 --out reports/cwru_load_v1
-```
+The raw datasets, trained models and per-run outputs (`data/`, `runs/`) are not
+stored in the repository because of their size; the scripts below recreate them.
 
-Bu ortamda doğrulanan paket sürümleri `requirements.lock.txt` içindedir. Aynı sürümler için `pip install -r requirements.lock.txt` kullanılabilir. `download_torch_wheel.py` yalnızca bu Mac'te kesilen PyTorch indirmesini kurtarmak için yazılmış yardımcıdır; normal kurulum için gerekli değildir.
-
-İlk kısa veri seçimi: sağlam kayıtlar ve 0.007 inç dış bilezik arızası, saat 6 konumu, dört yük. Kaynak 0/1 HP, hedef 2/3 HP. Drive-end kanalı, 20.000 örneklik örtüşmeyen pencereler. **Bu, CWRU'dan IMS'ye aktarım deneyinin yerine geçmez.** Aynı test düzeneğindeki yük aktarımıyla kod hattını kontrol eder.
-
-Yukarıdaki `v1` çıktıları bu bilgisayarda zaten mevcut; yeniden çalıştırırken yeni bir çıktı adı seç. IMS için tam dış bilezik manifesti kullanıldı. Hazır `data/processed/cwru_ims.npz` ile yeniden deneye başlamak için tekrar indirme veya veri hazırlama gerekmez.
-
-`--quick` olmadan resmi 48 kHz tablosundaki tüm dış bilezik kayıtları indirilir. Ham veri, indirme linkleri ve SHA256 özeti `data/raw/cwru/manifest.json` içinde kayıtlıdır. Yeniden deneyde aynı NPZ dosyası ve hash kullanılmalıdır.
-
-## Makaleden uygulananlar
-
-- Tablo 1'deki on zaman-alanı özelliği. Basıklık Pearson kurtosis, çarpıklık `3*(mean-median)/std`; kütüphanelerin varsayılan skew/kurtosis davranışlarıyla karıştırılmamıştır.
-- 2 Conv1D (32/16 filtre, kernel 3), max pooling, spatial dropout .2, dense 16/2, ReLU/softmax. 2.498 parametre. Channels-last flatten sırası korunur.
-- Adam .001, batch 128, kaynak 100 epoch; Keras Glorot başlangıcı ve sıfır bias. PyTorch uygulaması, Keras ile bit düzeyinde aynı değildir.
-- Dengeli sınıf alt örneklemesi ve random 50/20/30 eğitim/doğrulama/test pencereleri. Aynı seed içindeki bütün yöntemler aynı kaynak modelinden, aynı hedef eğitim örneklerinden başlar.
-- Dense W+B, Conv W+B, Dense bias, Conv bias, uyarlamasız model.
-- Baseline'da kullanılan 2-softmax/one-hot BCE, ikili durumda matematiksel olarak kullanılan cross-entropy'ye eşdeğerdir.
-
-## İlk katkı adayı
-
-İkinci Conv katmanındaki 16 çıktı filtresinin 4'ünü hedef **eğitim** verisindeki sınıf başına loss gradyanlarının kare ortalamasıyla seçer. Seçilen filtrelerin ağırlıkları ve her iki Conv katmanının bias değerleri güncellenir: **432 parametre**. Aynı parametre sayısına sahip rastgele seçim kontrolü vardır. Dense katmanlar sabittir.
-
-Bu henüz bir **RAM bütçesi seçicisi değildir**. Filtre seçimi doğrulama veya test sonuçlarına göre ayarlanmaz. İlk adayın özgünlüğü iddia edilmez: [TinyTrain](https://arxiv.org/abs/2307.09988), [TinyTL](https://arxiv.org/abs/2007.11622) ve [Sparse Update](https://arxiv.org/abs/2206.15472) yakın çalışmalardır.
-
-Seçilen ağırlıklar ayrı optimizer parametreleridir, dondurulan ağırlıklar buffer olarak saklanır. Ancak ileri geçişte tam kernel oluşturulur, geri yayılım için ara veriler gerekebilir. Parametre/Adam-state azalması **gerçek peak-RAM azalması garantilemez**. GPU veya MCU sparse-kernel geliştirmesi yapılmamıştır.
-
-## Adil kıyas ve ölçüm
-
-Varsayılan 100 epoch bütün uyarlama yöntemleri için aynı eğitim turu bütçesidir. `--paper-bias-epochs` bias-only yöntemlerini makaledeki gibi 300 epoch çalıştırır. Son checkpoint kullanılır, testte en iyi checkpoint aranmaz. Aynı yöntemleri farklı epoch düzenlerinde karşılaştırırken süre farkının nedeni açıklanmalıdır.
-
-Üç seed (11,22,33), sınıf başına 10 hedef eğitim örneği ve mevcut eğitim örneklerinin tamamı varsayılandır. Sınıf başına örnek sayısı sadece hedef eğitim verisinden gelir; validation/test etiketleri buna dahil değildir. 0 örnek ayarı 'tüm eğitim örnekleri' anlamındadır, sıfır örnekle öğrenme değildir.
-
-Her uyarlama ayrı CPU işleminde ölçülür. `process_rss_peak_mib` 2 ms aralıklarla örneklenen **bütün Python/PyTorch işleminin RSS** değeridir. Kısa tepe kullanımları kaçabilir; bellek ayırıcı ve framework etkileri vardır. Önce/sonra farkı da kesin tensor belleği değildir. Adam durum byte sayısı ayrıca verilir. Seçim süresi toplam uyarlama süresine dahildir. Raspberry Pi/ESP32 ölçümü yoktur.
-
-Ölçekleyici yalnızca kaynak eğitim verisinde fit edilir, hedef veri için sabit tutulur. Makale scaler'ın fit kapsamını ayrıntılandırmadığı için bu açık bir uygulama tercihidir. Non-overlap pencereler aynı kayıttan gelebilir: random split, kayıtlar arası bağımsızlık sağlamaz. Yükler arası ilk deney fabrikalar veya motorlar arası başarı iddiası desteklemez.
-
-## IMS hedefi
-
-[NASA'nın veri sayfası](https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/) aşağıdaki açık arşive yönlendirir. Yaklaşık 1.08 GB; içinde 7z ve RAR katmanları olabilir. Yarım indirmeler korunur.
+## Setup
 
 ```sh
-curl -L --fail --retry 3 --continue-at - 'https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip' -o data/raw/ims/IMS.zip
+python -m venv .venv
+.venv/bin/pip install -r requirements.txt            # PyTorch pipeline and tests
+python -m venv .venv-tensorflow
+.venv-tensorflow/bin/pip install -r requirements-tensorflow-audit.lock.txt   # TensorFlow 2.20 / Keras 3.15.1 studies
 ```
 
-Alternatif olarak `scripts/download_ims.py` kesilen indirmeyi parçalardan sürdürür, `scripts/extract_ims.py` yalnızca üçüncü deneyi açar. Bu Mac'te sistemin `tar` aracı RAR okuma için kullanılır; diğer sistemlerde bir RAR açıcı gerekebilir.
+`requirements.lock.txt` pins the exact versions of the main environment.
 
-Arşivden **üçüncü test** çıkarıldıktan sonra (bazı paketlerde `3rd_test/4th_test/txt`):
+## Data
 
 ```sh
-.venv/bin/python scripts/extract_ims.py
-.venv/bin/python scripts/prepare_data.py --target ims --ims-dir data/raw/ims/test3 --out data/processed/cwru_ims.npz
-.venv/bin/python scripts/run_experiment.py --data data/processed/cwru_ims.npz --out runs/ims_v1
-.venv/bin/python scripts/summarize_results.py runs/ims_v1 --out reports/ims_v1
+.venv/bin/python scripts/download_cwru.py --out data/raw/cwru
+.venv/bin/python scripts/download_ims.py
+.venv/bin/python scripts/extract_ims.py --root data/raw/ims
+.venv/bin/python scripts/prepare_data.py --target ims --out data/processed/<name>
 ```
 
-IMS: test 3, kanal 3, pencere 20.480. Etiket MAD > .06, aynı MAD girdi olarak da kullanılır. Bu nedenle yüksek başarı bağımsız fiziksel arıza doğruluğu olarak sunulamaz. Eğitim öncesi sınıf başına en fazla 300 gerçek pencere alt örneklenir; az örnek varsa kopyalama/uydurma yapılmaz.
+* CWRU Bearing Data Center: https://engineering.case.edu/bearingdatacenter
+* IMS Bearing Data Set (NASA Prognostics Data Repository): https://data.nasa.gov/dataset/ims-bearings
 
-Makaledeki 1.600 CWRU pencere/sınıf sayısına hangi ham dosyalarla ulaşıldığı belirtilmemiştir. Bu uygulama dosya listesini ve gerçek pencere sayılarını korur. LPS özel veri seti mevcut değildir. Tam makale sonuçlarının birebir tekrarlandığı iddia edilmez.
+## Main experiments
 
-Resmi `99.mat` içinde hem `X098_DE_time` hem `X099_DE_time` vardır. Dosya numarasıyla eşleşen kanal seçilir; böylece önceki yükün kaydı hedefe tekrar eklenmez. Bu durum ayrı bir otomatik testle korunur.
+Each study writes to `runs/<name>`; `verify` reloads every saved model and
+recomputes the reported metrics.
 
-## Dosyalar
+| Result in the final report | Command |
+|---|---|
+| Local baseline (published protocol) | `.venv-tensorflow/bin/python baseline/sampling_audit.py` |
+| Healthy-reference scaler on the local baseline | `.venv-tensorflow/bin/python novelty/published_protocol_scaler_study.py` (`--verify`) |
+| Task A: scalers × trainable sets (640 models) | `.venv-tensorflow/bin/python novelty/bias_capacity_study.py run` / `verify` |
+| Task A: labeled-healthy control (`L_h`) | `.venv-tensorflow/bin/python novelty/labeled_healthy_control.py --out <dir>` |
+| Task B: reference contamination | `.venv-tensorflow/bin/python novelty/reference_robustness_study.py run` / `verify` |
+| Simple controls and learning-rate sweep | `.venv-tensorflow/bin/python novelty/simple_controls_study.py run` / `verify` |
+| Training memory (TensorFlow paths) | `.venv-tensorflow/bin/python novelty/edge_memory_profile.py` |
+| Training memory (NumPy only) | `python novelty/edge_numpy_only_profile.py export` / `run` |
+| Figures | `.venv/bin/python scripts/plot_figures.py <project root> <output dir>` |
 
-- `src/bearing_tl/features.py`: özellikler.
-- `src/bearing_tl/model.py`: CNN, baseline seçenekleri, filtre seçimi.
-- `src/bearing_tl/experiment.py`: bölmeler, eğitim, değerlendirme ve ölçümler.
-- `scripts`: indirme, hazırlama, deney ve raporlama.
-- `tests`: formüller, mimari, donmuş ağırlıklar ve veri bölmelerinin kontrolleri.
+Run the tests with `.venv/bin/python -m pytest tests`.
 
-## Veri kaynakları
+## Reference
 
-CWRU Bearing Data Center: https://engineering.case.edu/bearingdatacenter/download-data-file
-
-IMS: J. Lee, H. Qiu, G. Yu, J. Lin, Rexnord Technical Services (2007), IMS, University of Cincinnati, NASA Prognostics Data Repository. Kaynak üreticilere ve NASA/PHM dağıtımına atıf verilmelidir.
+[1] S. Asutkar, C. Chalke, K. Shivgan, S. Tallur, "TinyML-enabled edge
+implementation of transfer learning framework for domain generalization in
+machine fault diagnosis," *Expert Systems with Applications* 213, 119016 (2023).
+https://doi.org/10.1016/j.eswa.2022.119016

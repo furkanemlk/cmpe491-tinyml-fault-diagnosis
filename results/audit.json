@@ -1,0 +1,28 @@
+{
+  "date": "2026-11-16",
+  "groups_recomputed": 202,
+  "accuracy_mean_sd_match": true,
+  "new_training_performed": false,
+  "summary_sources": {
+    "evidence/sampling_audit_v1_summary.json": {
+      "project_source": "runs/sampling_audit_v1/summary.json",
+      "sha256": "e49b706ae6ffae961884f4d6400e1871495647d3d1bac7f0143b0ee392c697b3"
+    },
+    "evidence/published_protocol_scaler_v1_summary.json": {
+      "project_source": "runs/published_protocol_scaler_v1/summary.json",
+      "sha256": "1db7b53a21dff9015db612daa23649a2023dd2623c998bbfb9e0272742d103c7"
+    },
+    "evidence/ims_bias_capacity_v1_summary.json": {
+      "project_source": "runs/ims_bias_capacity_v1/summary.json",
+      "sha256": "5b3ba37c17b2c66d42bb1846b4756b3ea0d97e45ba44f5dee8bf2d691627588f"
+    },
+    "evidence/simple_controls_v1_summary.json": {
+      "project_source": "runs/simple_controls_v1/summary.json",
+      "sha256": "37abea6587ac007c946ab2f53eb826e7c261a84bb03e191b90320d7382fe6e42"
+    },
+    "evidence/reference_robustness_v2_summary.json": {
+      "project_source": "runs/reference_robustness_v2/summary.json",
+      "sha256": "cfa9d35846a241e93ce1481ae8b68a1e6b2cb518730d60e85c3f3290210fc38b"
+    }
+  }
+}
